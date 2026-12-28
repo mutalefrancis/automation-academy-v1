@@ -1,0 +1,662 @@
+﻿# AUTOMATION ACADEMY PROJECT DUMP
+# Generated: 2026-12-28T19:48:19.6285859+02:00
+# Root: C:\Users\Admin\Desktop\ENV\automation-academy-v1
+
+
+===== FOLDER STRUCTURE (depth 4) =====
+
+src
+src\components
+src\lib
+src\pages
+supabase
+
+
+===== FILE: .env.example =====
+
+VITE_SUPABASE_URL=<REDACTED>
+VITE_SUPABASE_ANON_KEY=<REDACTED>
+
+
+===== FILE: index.html =====
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101a2b" />
+    <meta name="description" content="Automation Academy â€” a Vecta Technologies learning community." />
+    <title>Automation Academy</title>
+  </head>
+  <body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body>
+</html>
+
+
+
+===== FILE: package.json =====
+
+{
+  "name": "automation-academy-v1",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {"dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build", "preview": "vite preview"},
+  "dependencies": {"@supabase/supabase-js": "^2.57.0", "lucide-react": "^0.468.0", "react": "^19.0.0", "react-dom": "^19.0.0", "react-router-dom": "^7.1.1"},
+  "devDependencies": {"@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "@vitejs/plugin-react": "^4.3.4", "typescript": "~5.7.2", "vite": "^6.0.7"}
+}
+
+
+
+===== FILE: README.md =====
+
+# Automation Academy V1.0
+
+A small custom academy portal for Vecta Technologies. The first version focuses on:
+
+1. A private Main Hall for academy news, course updates, videos and notices.
+2. Tutor/admin workspace for publishing Main Hall posts and viewing academy overview information.
+3. Student accounts with administrator approval before access.
+
+## Technology
+
+- React + TypeScript + Vite
+- Supabase Auth + PostgreSQL + Row Level Security
+- Cloudflare Pages for frontend hosting
+
+## Run locally
+
+Requirements: Node.js 20 or newer and npm.
+
+```bash
+npm install
+cp .env.example .env
+```
+
+Create a Supabase project, then add its project URL and publishable/anon key to `.env`:
+
+```env
+VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY
+```
+
+In Supabase â†’ SQL Editor, run all of `supabase/schema.sql`.
+
+Then start the app:
+
+```bash
+npm run dev
+```
+
+## Create the first administrator
+
+1. Register your own account through the application.
+2. Confirm your email if email confirmation is enabled.
+3. In Supabase SQL Editor, run this query with your registration email:
+
+```sql
+update public.profiles
+set role = 'admin', status = 'approved'
+where email = 'your-email@example.com';
+```
+
+4. Sign out and sign in again. The Tutor Dashboard and Staff area will be available.
+
+Do not put a Supabase service-role key in `.env` or any browser-side code. The publishable/anon key is intended for the client when Row Level Security is correctly enabled.
+
+## Deploy to Cloudflare Pages
+
+1. Push this project to a GitHub repository.
+2. In Cloudflare, create a Pages project and connect the repository.
+3. Build command: `npm run build`
+4. Build output directory: `dist`
+5. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as build environment variables.
+6. Add your deployed site URL to Supabase â†’ Authentication â†’ URL Configuration â†’ Site URL / Redirect URLs.
+
+## Current starter scope
+
+Implemented in this starter:
+
+- Login and student self-registration
+- Pending approval and blocked-account screens
+- Role-aware navigation
+- Private Main Hall with category filters
+- Published course catalogue
+- Tutor/admin dashboard overview
+- Main Hall post publishing
+- Basic staff directory
+- Database schema and baseline RLS policies
+
+Still to build before a real launch:
+
+- Admin learner approval/rejection screen
+- Admin tutor/staff creation and role management interface
+- Full course create/edit/archive interface
+- Enrolment management interface
+- Profile editing and password reset flow
+- Email notification templates
+- Content upload/storage workflow
+- Automated tests and security review
+
+## Important security and operational notes
+
+- Main Hall access is restricted to approved accounts by database policy, not merely by hiding frontend routes.
+- New signups are always assigned the `student` role and `pending` status by the database trigger.
+- Only an existing approved admin can use the database functions to approve students or change roles.
+- The first admin must be bootstrapped manually in the Supabase SQL Editor.
+- Free hosting/database plans have quotas and may pause inactive projects. Maintain independent database backups before using real learner records.
+
+Additional V1 management screens include learner review (admin approval/rejection), course creation/publishing/archiving, and admin promotion of approved learners to tutor role.
+
+
+
+===== FILE: src\components\Layout.tsx =====
+
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { BookOpen, LayoutDashboard, LogOut, Megaphone, Users, GraduationCap } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
+
+export function Layout() {
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+  const isManager = profile?.role === 'admin' || profile?.role === 'tutor';
+  const signOut = async () => { await supabase?.auth.signOut(); navigate('/login'); };
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark"><GraduationCap size={22}/></div><div><strong>Automation</strong><span>ACADEMY</span></div></div>
+      <div className="side-label">WORKSPACE</div>
+      <nav>
+        <NavLink to="/hall"><Megaphone size={18}/> Main Hall</NavLink>
+        <NavLink to="/courses"><BookOpen size={18}/> Courses</NavLink>
+        {isManager && <NavLink to="/dashboard"><LayoutDashboard size={18}/> Tutor dashboard</NavLink>}
+        {profile?.role === 'admin' && <NavLink to="/staff"><Users size={18}/> Staff</NavLink>}
+      </nav>
+      <div className="sidebar-bottom"><div className="profile-mini"><div className="avatar">{profile?.full_name?.charAt(0) ?? 'A'}</div><div className="profile-mini-text"><strong>{profile?.full_name}</strong><span>{profile?.role}</span></div></div><button className="signout" onClick={signOut}><LogOut size={17}/> Sign out</button></div>
+    </aside>
+    <main className="main-area"><header className="topbar"><div><span className="eyebrow">VECTA TECHNOLOGIES</span><strong>Learning community</strong></div><div className="topbar-right"><span className="status-dot"/> {profile?.role}</div></header><div className="page-content"><Outlet/></div></main>
+  </div>;
+}
+
+
+
+===== FILE: src\components\ProtectedRoute.tsx =====
+
+import { Navigate, Outlet } from 'react-router-dom';
+import { useAuth } from '../lib/AuthContext';
+
+export function ProtectedRoute() {
+  const { user, profile, loading } = useAuth();
+  if (loading) return <div className="screen-center">Loading your academyâ€¦</div>;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!profile) return <div className="screen-center">Your profile is being prepared. Please refresh in a moment.</div>;
+  if (profile.status === 'pending') return <Navigate to="/pending" replace />;
+  if (profile.status !== 'approved') return <Navigate to="/access-status" replace />;
+  return <Outlet />;
+}
+
+
+
+===== FILE: src\lib\AuthContext.tsx =====
+
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { Session, User } from '@supabase/supabase-js';
+import { isSupabaseConfigured, supabase, type Profile } from './supabase';
+
+type AuthValue = { session: Session | null; user: User | null; profile: Profile | null; loading: boolean; refreshProfile: () => Promise<void> };
+const AuthContext = createContext<AuthValue>({ session: null, user: null, profile: null, loading: true, refreshProfile: async () => {} });
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refreshProfile = async () => {
+    if (!supabase) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) { setProfile(null); return; }
+    const { data } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    setProfile(data as Profile | null);
+  };
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) { setLoading(false); return; }
+    let alive = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      if (!alive) return;
+      setSession(data.session);
+      if (data.session) await refreshProfile();
+      if (alive) setLoading(false);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      if (!nextSession) setProfile(null);
+      else window.setTimeout(() => { void refreshProfile(); }, 0);
+    });
+    return () => { alive = false; subscription.unsubscribe(); };
+  }, []);
+
+  return <AuthContext.Provider value={{ session, user: session?.user ?? null, profile, loading, refreshProfile }}>{children}</AuthContext.Provider>;
+}
+export const useAuth = () => useContext(AuthContext);
+
+
+
+===== FILE: src\lib\supabase.ts =====
+
+import { createClient } from '@supabase/supabase-js';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+
+export const isSupabaseConfigured = Boolean(url && anonKey && !url.includes('YOUR_PROJECT'));
+export const supabase = isSupabaseConfigured ? createClient(url!, anonKey!) : null;
+
+export type UserRole = 'admin' | 'tutor' | 'student';
+export type AccountStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
+export type Profile = {
+  id: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+  status: AccountStatus;
+  phone: string | null;
+  avatar_url: string | null;
+  created_at: string;
+};
+
+
+
+===== FILE: src\main.tsx =====
+
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './lib/AuthContext';
+import { isSupabaseConfigured } from './lib/supabase';
+import { Layout } from './components/Layout';
+import { ProtectedRoute } from './components/ProtectedRoute';
+import { LoginPage, RegisterPage, PendingPage, AccessStatusPage } from './pages/AuthPages';
+import { HallPage, CoursesPage, DashboardPage, StaffPage, LearnersPage, ManageCoursesPage } from './pages/PortalPages';
+import './styles.css';
+
+function AppRoutes(){const {profile}=useAuth();return <Routes><Route path="/login" element={<LoginPage/>}/><Route path="/register" element={<RegisterPage/>}/><Route path="/pending" element={<PendingPage/>}/><Route path="/access-status" element={<AccessStatusPage/>}/><Route element={<ProtectedRoute/>}><Route element={<Layout/>}><Route path="/hall" element={<HallPage/>}/><Route path="/courses" element={<CoursesPage/>}/><Route path="/dashboard" element={profile?.role==='admin'||profile?.role==='tutor'?<DashboardPage/>:<Navigate to="/hall" replace/>}/><Route path="/learners" element={profile?.role==='admin'||profile?.role==='tutor'?<LearnersPage/>:<Navigate to="/hall" replace/>}/><Route path="/manage-courses" element={profile?.role==='admin'||profile?.role==='tutor'?<ManageCoursesPage/>:<Navigate to="/hall" replace/>}/><Route path="/staff" element={profile?.role==='admin'?<StaffPage/>:<Navigate to="/hall" replace/>}/></Route></Route><Route path="*" element={<Navigate to="/hall" replace/>}/></Routes>}
+function App(){if(!isSupabaseConfigured)return <div className="setup-screen"><div className="setup-card"><div className="brand-mark"><span>AA</span></div><span className="eyebrow">INITIAL SETUP REQUIRED</span><h1>Connect your academy.</h1><p>The interface is ready. Add your Supabase project URL and publishable key to the <code>.env</code> file, then restart the development server.</p><code>VITE_SUPABASE_URL<br/>VITE_SUPABASE_ANON_KEY</code><p className="setup-small">See README.md for the database setup and deployment instructions.</p></div></div>;return <AuthProvider><BrowserRouter><AppRoutes/></BrowserRouter></AuthProvider>}
+
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
+
+
+
+===== FILE: src\pages\AuthPages.tsx =====
+
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { GraduationCap, ArrowRight } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+
+function AuthFrame({ children, title, subtitle }: { children: ReactNode; title: string; subtitle: string }) {
+  return <div className="auth-page"><div className="auth-panel"><div className="brand auth-brand"><div className="brand-mark"><GraduationCap size={23}/></div><div><strong>Automation</strong><span>ACADEMY</span></div></div><div className="auth-heading"><span className="eyebrow">VECTA TECHNOLOGIES</span><h1>{title}</h1><p>{subtitle}</p></div>{children}<div className="auth-footer">Â© {new Date().getFullYear()} Automation Academy. All rights reserved.</div></div><div className="auth-visual"><div className="visual-content"><span className="visual-kicker">LEARN Â· BUILD Â· AUTOMATE</span><h2>Build skills that<br/>move industry forward.</h2><p>A learning community for the next generation of automation professionals.</p><div className="visual-lines"><span/><span/><span/></div></div></div></div>;
+}
+
+export function LoginPage() {
+  const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false); const navigate = useNavigate();
+  const submit = async (e: FormEvent) => { e.preventDefault(); setError(''); setBusy(true); const { error } = await supabase!.auth.signInWithPassword({ email, password }); setBusy(false); if (error) setError(error.message); else navigate('/hall'); };
+  return <AuthFrame title="Welcome back." subtitle="Sign in to access your Automation Academy account."><form className="form" onSubmit={submit}><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="you@example.com"/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required placeholder="Your password"/></label>{error && <div className="error-box">{error}</div>}<button className="primary-button" disabled={busy}>{busy?'Signing inâ€¦':'Sign in'} <ArrowRight size={17}/></button></form><p className="auth-switch">New to the academy? <Link to="/register">Request an account</Link></p></AuthFrame>;
+}
+
+export function RegisterPage() {
+  const [name,setName]=useState(''); const [email,setEmail]=useState(''); const [phone,setPhone]=useState(''); const [password,setPassword]=useState(''); const [error,setError]=useState(''); const [done,setDone]=useState(false); const [busy,setBusy]=useState(false);
+  const submit=async(e:FormEvent)=>{e.preventDefault();setError('');setBusy(true);const {error}=await supabase!.auth.signUp({email,password,options:{data:{full_name:name,phone}}});setBusy(false);if(error)setError(error.message);else setDone(true);};
+  return <AuthFrame title="Join the academy." subtitle="Create your learner account. Access is granted after an administrator reviews your request.">{done?<div className="success-box"><strong>Registration received.</strong><p>Your account request has been submitted. An administrator must approve it before you can access the Main Hall.</p><Link to="/login">Return to sign in</Link></div>:<form className="form" onSubmit={submit}><label>Full name<input value={name} onChange={e=>setName(e.target.value)} required placeholder="Your full name"/></label><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="you@example.com"/></label><label>Phone number <span className="optional">(optional)</span><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+260â€¦"/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required placeholder="At least 8 characters"/></label>{error&&<div className="error-box">{error}</div>}<button className="primary-button" disabled={busy}>{busy?'Submittingâ€¦':'Request an account'} <ArrowRight size={17}/></button></form>}<p className="auth-switch">Already registered? <Link to="/login">Sign in</Link></p></AuthFrame>;
+}
+
+export function PendingPage(){return <div className="status-page"><div className="status-card"><div className="status-icon">âŒ›</div><span className="eyebrow">ACCOUNT REVIEW</span><h1>You're almost there.</h1><p>Your registration is awaiting approval from Automation Academy. You'll be able to access the Main Hall once your account is approved.</p><button className="secondary-button" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></div></div>}
+export function AccessStatusPage(){return <div className="status-page"><div className="status-card"><span className="eyebrow">ACCOUNT STATUS</span><h1>Access unavailable.</h1><p>Your account is not currently approved for access. Please contact the academy administrator for assistance.</p><button className="secondary-button" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></div></div>}
+
+
+
+===== FILE: src\pages\PortalPages.tsx =====
+
+import { useEffect, useState, type FormEvent } from 'react';
+import { BookOpen, Megaphone, Plus, Video, Bell, Users, CalendarDays, ArrowUpRight, Check, X, UserPlus } from 'lucide-react';
+import { supabase, type Profile } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
+
+type Post={id:string;title:string;body:string;category:string;link_url:string|null;created_at:string;author: {full_name:string}|null};
+type Course={id:string;title:string;description:string;category:string;status:string;created_at:string};
+const dateLabel=(value:string)=>new Date(value).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+
+export function HallPage(){
+  const [posts,setPosts]=useState<Post[]>([]);const [loading,setLoading]=useState(true);const [filter,setFilter]=useState('All');
+  const load=async()=>{const {data}=await supabase!.from('posts').select('id,title,body,category,link_url,created_at,author:profiles!posts_author_id_fkey(full_name)').eq('published',true).order('created_at',{ascending:false});setPosts((data??[]) as unknown as Post[]);setLoading(false);};
+  useEffect(()=>{void load();},[]);
+  const filtered=filter==='All'?posts:posts.filter(p=>p.category===filter);
+  return <><div className="page-heading"><div><span className="eyebrow">YOUR ACADEMY SPACE</span><h1>Main Hall</h1><p>News, learning opportunities and updates from the academy.</p></div><div className="heading-icon"><Megaphone size={23}/></div></div>
+    <section className="welcome-banner"><div><span className="banner-kicker">AUTOMATION ACADEMY</span><h2>Learn. Build. Automate.</h2><p>Stay connected with your learning community.</p></div><div className="banner-symbol"><BookOpen size={56}/></div></section>
+    <div className="section-heading"><div><h2>Latest updates</h2><p>What's happening at the academy</p></div></div>
+    <div className="filter-row">{['All','News','Courses','Videos','Notices'].map(x=><button key={x} onClick={()=>setFilter(x)} className={`filter-chip ${filter===x?'active':''}`}>{x}</button>)}</div>
+    {loading?<div className="empty-state">Loading updatesâ€¦</div>:filtered.length===0?<div className="empty-state"><Bell size={28}/><strong>No updates yet</strong><span>New academy announcements will appear here.</span></div>:<div className="post-list">{filtered.map(post=><article className="post-card" key={post.id}><div className="post-meta"><span className="category-pill">{post.category}</span><span>{dateLabel(post.created_at)}</span></div><h3>{post.title}</h3><p className="post-body">{post.body}</p><div className="post-footer"><span className="author-dot">{post.author?.full_name?.charAt(0)??'A'}</span><span>Posted by {post.author?.full_name??'Academy team'}</span>{post.link_url&&<a href={post.link_url} target="_blank" rel="noreferrer">Open resource <ArrowUpRight size={14}/></a>}</div></article>)}</div>}
+  </>;
+}
+
+export function CoursesPage(){const [courses,setCourses]=useState<Course[]>([]);const [loading,setLoading]=useState(true);useEffect(()=>{supabase!.from('courses').select('*').eq('status','published').order('created_at',{ascending:false}).then(({data})=>{setCourses((data??[]) as Course[]);setLoading(false);});},[]);return <><div className="page-heading"><div><span className="eyebrow">LEARNING DIRECTORY</span><h1>Courses</h1><p>Explore the programmes offered by Automation Academy.</p></div><div className="heading-icon"><BookOpen size={23}/></div></div>{loading?<div className="empty-state">Loading coursesâ€¦</div>:courses.length===0?<div className="empty-state"><BookOpen size={28}/><strong>No published courses yet</strong><span>When the academy publishes courses, they will appear here.</span></div>:<div className="course-grid">{courses.map(c=><article className="course-card" key={c.id}><div className="course-art"><BookOpen size={30}/><span>{c.category}</span></div><div className="course-card-body"><h3>{c.title}</h3><p>{c.description}</p><span className="course-date">Added {dateLabel(c.created_at)}</span></div></article>)}</div>}</>}
+
+export function DashboardPage(){const {profile}=useAuth();const [stats,setStats]=useState({pending:0,students:0,courses:0,posts:0});const [showPost,setShowPost]=useState(false);const [title,setTitle]=useState('');const [body,setBody]=useState('');const [category,setCategory]=useState('News');const [link,setLink]=useState('');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
+  const load=async()=>{const [pending,students,courses,posts]=await Promise.all([supabase!.from('profiles').select('id',{count:'exact',head:true}).eq('role','student').eq('status','pending'),supabase!.from('profiles').select('id',{count:'exact',head:true}).eq('role','student').eq('status','approved'),supabase!.from('courses').select('id',{count:'exact',head:true}),supabase!.from('posts').select('id',{count:'exact',head:true})]);setStats({pending:pending.count??0,students:students.count??0,courses:courses.count??0,posts:posts.count??0});};
+  useEffect(()=>{void load();},[]);
+  const publish=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setMessage('');const {error}=await supabase!.from('posts').insert({title,body,category,link_url:link||null,author_id:profile!.id,published:true});setBusy(false);if(error)setMessage(error.message);else{setMessage('Announcement published.');setTitle('');setBody('');setLink('');setShowPost(false);void load();}};
+  return <><div className="page-heading"><div><span className="eyebrow">ACADEMY MANAGEMENT</span><h1>Tutor dashboard</h1><p>Manage the academy's content and community.</p></div><button className="primary-button compact" onClick={()=>setShowPost(!showPost)}><Plus size={17}/> Create post</button></div>
+    <div className="stats-grid"><div className="stat-card"><span>Pending learners</span><strong>{stats.pending}</strong><small>Awaiting approval</small></div><div className="stat-card"><span>Approved learners</span><strong>{stats.students}</strong><small>Active accounts</small></div><div className="stat-card"><span>Courses</span><strong>{stats.courses}</strong><small>All courses</small></div><div className="stat-card"><span>Hall posts</span><strong>{stats.posts}</strong><small>Published updates</small></div></div>
+    {showPost&&<form className="panel-form" onSubmit={publish}><div className="section-heading"><div><h2>New Main Hall post</h2><p>Share an update with academy members.</p></div></div><label>Post title<input value={title} onChange={e=>setTitle(e.target.value)} required/></label><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}><option>News</option><option>Courses</option><option>Videos</option><option>Notices</option></select></label><label>Message<textarea value={body} onChange={e=>setBody(e.target.value)} rows={4} required/></label><label>Related link <span className="optional">(optional)</span><input type="url" value={link} onChange={e=>setLink(e.target.value)} placeholder="https://â€¦"/></label>{message&&<div className="success-box">{message}</div>}<div className="form-actions"><button type="button" className="secondary-button" onClick={()=>setShowPost(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy?'Publishingâ€¦':'Publish post'}</button></div></form>}
+    <div className="management-grid"><div className="management-card"><div className="management-icon"><Users/></div><h3>Learners</h3><p>Review new registrations and manage learner accounts.</p><a href="/learners">Manage learners <ArrowUpRight size={14}/></a></div><div className="management-card"><div className="management-icon"><BookOpen/></div><h3>Courses</h3><p>Create courses and keep the academy catalogue updated.</p><a href="/manage-courses">Manage courses <ArrowUpRight size={14}/></a></div><div className="management-card"><div className="management-icon"><Video/></div><h3>Main Hall</h3><p>Publish news, course updates, notices and video links.</p><a href="/hall">View Main Hall <ArrowUpRight size={14}/></a></div><div className="management-card"><div className="management-icon"><CalendarDays/></div><h3>Staff</h3><p>Maintain tutor profiles and academy staff information.</p><a href="/staff">Manage staff <ArrowUpRight size={14}/></a></div></div>
+    <p className="dashboard-note">Signed in as {profile?.full_name}. Learner approval and course/staff management interfaces are the next development milestone.</p>
+  </>;
+}
+
+
+export function LearnersPage(){
+  const {profile}=useAuth();
+  const [learners,setLearners]=useState<Profile[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [message,setMessage]=useState('');
+  const [busyId,setBusyId]=useState('');
+  const load=async()=>{const {data,error}=await supabase!.from('profiles').select('*').eq('role','student').order('created_at',{ascending:false});if(error)setMessage(error.message);setLearners((data??[]) as Profile[]);setLoading(false);};
+  useEffect(()=>{void load();},[]);
+  const review=async(id:string,decision:'approved'|'rejected')=>{setBusyId(id);setMessage('');const {error}=await supabase!.rpc('review_student',{p_student_id:id,p_decision:decision});setBusyId('');if(error)setMessage(error.message);else{setMessage(`Learner ${decision}.`);void load();}};
+  return <><div className="page-heading"><div><span className="eyebrow">LEARNER DIRECTORY</span><h1>Manage learners</h1><p>Review registration requests and view learner accounts.</p></div><div className="heading-icon"><Users size={23}/></div></div>{message&&<div className="success-box page-message">{message}</div>}{loading?<div className="empty-state">Loading learnersâ€¦</div>:learners.length===0?<div className="empty-state"><Users size={28}/><strong>No learner accounts yet</strong><span>New registrations will appear here.</span></div>:<div className="table-card"><div className="table-scroll"><table className="data-table"><thead><tr><th>Learner</th><th>Registered</th><th>Status</th><th>Action</th></tr></thead><tbody>{learners.map(person=><tr key={person.id}><td><strong>{person.full_name}</strong><small>{person.email}</small></td><td>{dateLabel(person.created_at)}</td><td><span className={`status-pill ${person.status}`}>{person.status}</span></td><td>{profile?.role==='admin'&&person.status==='pending'?<div className="inline-actions"><button className="approve-button" disabled={busyId===person.id} onClick={()=>void review(person.id,'approved')}><Check size={14}/> Approve</button><button className="reject-button" disabled={busyId===person.id} onClick={()=>void review(person.id,'rejected')}><X size={14}/> Reject</button></div>:<span className="muted-cell">â€”</span>}</td></tr>)}</tbody></table></div></div>}</>;
+}
+
+export function ManageCoursesPage(){
+  const {profile}=useAuth();
+  const [courses,setCourses]=useState<Course[]>([]);const [loading,setLoading]=useState(true);const [showForm,setShowForm]=useState(false);const [title,setTitle]=useState('');const [description,setDescription]=useState('');const [category,setCategory]=useState('PLC');const [status,setStatus]=useState('draft');const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
+  const load=async()=>{const {data}=await supabase!.from('courses').select('*').order('created_at',{ascending:false});setCourses((data??[]) as Course[]);setLoading(false);};
+  useEffect(()=>{void load();},[]);
+  const create=async(e:FormEvent)=>{e.preventDefault();setBusy(true);setMessage('');const {error}=await supabase!.from('courses').insert({title,description,category,status,created_by:profile!.id});setBusy(false);if(error)setMessage(error.message);else{setMessage('Course created.');setTitle('');setDescription('');setShowForm(false);void load();}};
+  const changeStatus=async(id:string,next:string)=>{const {error}=await supabase!.from('courses').update({status:next}).eq('id',id);if(error)setMessage(error.message);else{setMessage(`Course ${next}.`);void load();}};
+  return <><div className="page-heading"><div><span className="eyebrow">ACADEMY CATALOGUE</span><h1>Manage courses</h1><p>Create and maintain the courses displayed to learners.</p></div><button className="primary-button compact" onClick={()=>setShowForm(!showForm)}><Plus size={17}/> New course</button></div>{message&&<div className="success-box page-message">{message}</div>}{showForm&&<form className="panel-form" onSubmit={create}><div className="section-heading"><div><h2>Create a course</h2><p>Add a programme to the academy catalogue.</p></div></div><label>Course title<input value={title} onChange={e=>setTitle(e.target.value)} required placeholder="e.g. Siemens S7-1200 Fundamentals"/></label><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}><option>PLC</option><option>HMI</option><option>Single Chip Technology</option><option>Mechatronics</option><option>General</option></select></label><label>Description<textarea rows={3} value={description} onChange={e=>setDescription(e.target.value)} required/></label><label>Publication status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="draft">Save as draft</option><option value="published">Publish immediately</option></select></label><div className="form-actions"><button type="button" className="secondary-button" onClick={()=>setShowForm(false)}>Cancel</button><button className="primary-button" disabled={busy}>{busy?'Savingâ€¦':'Save course'}</button></div></form>}{loading?<div className="empty-state">Loading coursesâ€¦</div>:courses.length===0?<div className="empty-state"><BookOpen size={28}/><strong>No courses created</strong><span>Create the academy's first course.</span></div>:<div className="table-card"><div className="table-scroll"><table className="data-table"><thead><tr><th>Course</th><th>Category</th><th>Status</th><th>Action</th></tr></thead><tbody>{courses.map(course=><tr key={course.id}><td><strong>{course.title}</strong><small>{course.description}</small></td><td>{course.category}</td><td><span className={`status-pill ${course.status}`}>{course.status}</span></td><td>{course.status==='published'?<button className="reject-button" onClick={()=>void changeStatus(course.id,'archived')}>Archive</button>:<button className="approve-button" onClick={()=>void changeStatus(course.id,'published')}>Publish</button>}</td></tr>)}</tbody></table></div></div>}</>;
+}
+
+export function StaffPage(){
+  const [staff,setStaff]=useState<Profile[]>([]);const [candidates,setCandidates]=useState<Profile[]>([]);const [selected,setSelected]=useState('');const [loading,setLoading]=useState(true);const [message,setMessage]=useState('');const [busy,setBusy]=useState(false);
+  const load=async()=>{const [a,b]=await Promise.all([supabase!.from('profiles').select('*').in('role',['admin','tutor']).eq('status','approved').order('full_name'),supabase!.from('profiles').select('*').eq('role','student').eq('status','approved').order('full_name')]);setStaff((a.data??[]) as Profile[]);setCandidates((b.data??[]) as Profile[]);setLoading(false);};
+  useEffect(()=>{void load();},[]);
+  const promote=async()=>{if(!selected)return;setBusy(true);setMessage('');const {error}=await supabase!.rpc('set_academy_role',{p_user_id:selected,p_role:'tutor'});setBusy(false);if(error)setMessage(error.message);else{setMessage('Tutor added to staff.');setSelected('');void load();}};
+  return <><div className="page-heading"><div><span className="eyebrow">THE PEOPLE BEHIND THE ACADEMY</span><h1>Manage staff</h1><p>View academy staff and appoint approved learners as tutors.</p></div><div className="heading-icon"><Users size={23}/></div></div>{message&&<div className="success-box page-message">{message}</div>}<div className="panel-form"><div className="section-heading"><div><h2>Add a tutor</h2><p>Select an existing approved learner to give them tutor access.</p></div></div><div className="staff-add-row"><select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select an approved learner</option>{candidates.map(person=><option value={person.id} key={person.id}>{person.full_name} â€” {person.email}</option>)}</select><button className="primary-button" disabled={!selected||busy} onClick={()=>void promote()}><UserPlus size={16}/>{busy?'Addingâ€¦':'Add as tutor'}</button></div></div>{loading?<div className="empty-state">Loading staffâ€¦</div>:<div className="staff-grid">{staff.map(person=><div className="staff-card" key={person.id}><div className="staff-avatar">{person.full_name.charAt(0)}</div><h3>{person.full_name}</h3><span>{person.role==='admin'?'Administrator':'Tutor'}</span></div>)}</div>}</>;
+}
+
+
+
+===== FILE: src\styles.css =====
+
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{font-family:'DM Sans',sans-serif;color:#172235;background:#f5f7fa;font-synthesis:none;text-rendering:optimizeLegibility;--navy:#111d31;--navy2:#1a2b45;--orange:#e88936;--muted:#718096;--line:#e6eaf0;--surface:#fff}*{box-sizing:border-box}body{margin:0;min-width:320px}button,input,textarea,select{font:inherit}button{cursor:pointer}.app-shell{min-height:100vh}.sidebar{position:fixed;inset:0 auto 0 0;width:248px;background:var(--navy);color:#fff;padding:28px 18px;display:flex;flex-direction:column;z-index:5}.brand{display:flex;align-items:center;gap:11px;padding:0 10px 38px}.brand-mark{width:39px;height:39px;border-radius:12px;background:var(--orange);display:grid;place-items:center;color:#fff}.brand strong,.brand span{display:block;font-family:Manrope,sans-serif;letter-spacing:.02em}.brand strong{font-size:15px}.brand span{font-size:9px;letter-spacing:.22em;color:#aebbd0;margin-top:2px}.side-label,.eyebrow{font-size:10px;font-weight:700;letter-spacing:.16em;color:#9aa8ba}.side-label{padding:0 12px 12px}.sidebar nav{display:grid;gap:6px}.sidebar nav a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:9px;color:#b8c4d4;text-decoration:none;font-size:13px}.sidebar nav a.active,.sidebar nav a:hover{background:#263852;color:#fff}.sidebar nav a.active svg{color:#f3a254}.sidebar-bottom{margin-top:auto}.profile-mini{display:flex;align-items:center;gap:10px;padding:15px 8px;border-top:1px solid #304058}.avatar,.author-dot{width:34px;height:34px;border-radius:50%;background:#354967;color:#fff;display:grid;place-items:center;font-weight:700}.profile-mini-text strong,.profile-mini-text span{display:block}.profile-mini-text strong{font-size:12px}.profile-mini-text span{font-size:10px;color:#aab8ca;text-transform:capitalize;margin-top:3px}.signout{display:flex;align-items:center;gap:10px;background:none;border:0;color:#b8c4d4;padding:10px 8px;font-size:12px}.main-area{margin-left:248px;min-height:100vh}.topbar{height:72px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 42px}.topbar .eyebrow{display:block;color:#9aa5b4;font-size:9px;margin-bottom:3px}.topbar strong{font-family:Manrope;font-size:13px}.topbar-right{font-size:11px;color:#64748b;text-transform:capitalize;display:flex;align-items:center;gap:8px}.status-dot{width:7px;height:7px;background:#4ca77b;border-radius:50%}.page-content{max-width:1120px;margin:0 auto;padding:38px 42px 70px}.page-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:27px}.page-heading h1,.auth-heading h1{font-family:Manrope,sans-serif;font-size:32px;letter-spacing:-.04em;margin:8px 0}.page-heading p,.auth-heading p{color:var(--muted);font-size:13px;margin:0}.page-heading .eyebrow{color:#a2aebb}.heading-icon{width:48px;height:48px;border-radius:14px;background:#fff0e2;color:#d77b2e;display:grid;place-items:center}.welcome-banner{background:linear-gradient(110deg,#15243a,#263e5c);border-radius:15px;padding:30px 34px;color:#fff;display:flex;justify-content:space-between;align-items:center;overflow:hidden;position:relative}.banner-kicker,.visual-kicker{font-size:9px;letter-spacing:.18em;color:#f2ad70;font-weight:700}.welcome-banner h2{font-family:Manrope;font-size:26px;margin:10px 0 6px;letter-spacing:-.04em}.welcome-banner p{font-size:12px;color:#c2ccda;margin:0}.banner-symbol{color:#f3b274;opacity:.75;margin-right:20px}.section-heading{display:flex;justify-content:space-between;align-items:center;margin:30px 0 15px}.section-heading h2{font-family:Manrope;font-size:17px;margin:0 0 4px}.section-heading p{font-size:11px;color:var(--muted);margin:0}.filter-row{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.filter-chip{border:1px solid var(--line);background:#fff;color:#64748b;padding:7px 14px;border-radius:20px;font-size:11px}.filter-chip.active{background:var(--navy);border-color:var(--navy);color:#fff}.post-list{display:grid;gap:13px}.post-card,.course-card,.management-card,.staff-card,.panel-form,.stat-card{background:#fff;border:1px solid var(--line);border-radius:12px}.post-card{padding:21px 23px}.post-meta{display:flex;align-items:center;gap:12px;color:#9aa5b4;font-size:10px}.category-pill{background:#fff1e4;color:#c9772e;padding:5px 9px;border-radius:20px;font-weight:700}.post-card h3{font-family:Manrope;font-size:17px;margin:13px 0 7px}.post-body{font-size:12px;color:#68778b;line-height:1.7;white-space:pre-wrap;margin:0}.post-footer{border-top:1px solid #f0f2f5;margin-top:17px;padding-top:13px;display:flex;align-items:center;gap:8px;color:#8793a4;font-size:10px}.author-dot{width:23px;height:23px;font-size:10px;background:#e9edf3;color:#526177}.post-footer a,.management-card a{margin-left:auto;display:flex;align-items:center;gap:4px;color:#c9772e;text-decoration:none;font-weight:600}.empty-state{min-height:190px;border:1px dashed #d6dde6;border-radius:12px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;color:#91a0b2;font-size:12px}.empty-state strong{color:#39475a;font-size:13px}.course-grid,.staff-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}.course-card{overflow:hidden}.course-art{height:125px;background:linear-gradient(135deg,#1a2b45,#415b79);color:#f4b476;display:flex;align-items:center;justify-content:center;position:relative}.course-art span{position:absolute;bottom:11px;left:14px;font-size:10px;color:#fff}.course-card-body{padding:16px}.course-card h3,.staff-card h3,.management-card h3{font-family:Manrope;font-size:14px;margin:0 0 7px}.course-card p,.management-card p{font-size:11px;color:var(--muted);line-height:1.6;margin:0 0 13px}.course-date{font-size:10px;color:#a0aaba}.primary-button{border:0;border-radius:8px;background:var(--navy);color:#fff;padding:12px 16px;font-size:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:9px}.primary-button:hover{background:#263e5c}.primary-button:disabled{opacity:.6;cursor:wait}.primary-button.compact{padding:10px 14px}.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:22px}.stat-card{padding:17px}.stat-card span,.stat-card small{display:block;color:#8290a2;font-size:10px}.stat-card strong{display:block;font-family:Manrope;font-size:28px;margin:9px 0 3px}.management-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.management-card{padding:20px}.management-icon{width:35px;height:35px;background:#fff1e4;color:#d77b2e;border-radius:9px;display:grid;place-items:center;margin-bottom:14px}.management-card a{margin:12px 0 0;font-size:11px}.dashboard-note{font-size:10px;color:#9aa5b4;margin-top:20px}.panel-form{padding:22px;margin-bottom:20px;display:grid;gap:13px}.panel-form .section-heading{margin:0 0 3px}.form label,.panel-form label{display:grid;gap:7px;font-size:11px;font-weight:600;color:#48566a}.form input,.panel-form input,.panel-form textarea,.panel-form select{width:100%;border:1px solid #dfe5ec;border-radius:8px;padding:11px 12px;background:#fff;color:#243247;outline:none;font-size:12px}.form input:focus,.panel-form input:focus,.panel-form textarea:focus{border-color:#d88b4a;box-shadow:0 0 0 3px #fdf0e3}.form-actions{display:flex;justify-content:flex-end;gap:9px}.secondary-button{border:1px solid #dce2e9;border-radius:8px;background:#fff;color:#526177;padding:10px 14px;font-size:11px}.staff-card{text-align:center;padding:23px}.staff-avatar{width:52px;height:52px;border-radius:50%;margin:0 auto 12px;background:#eaf0f6;color:#354967;display:grid;place-items:center;font-family:Manrope;font-size:20px;font-weight:700}.staff-card span{font-size:10px;color:#9aa5b4;text-transform:capitalize}.auth-page{min-height:100vh;display:grid;grid-template-columns:minmax(380px, .9fr) 1.1fr;background:#fff}.auth-panel{width:100%;max-width:500px;padding:50px 65px;margin:auto}.auth-brand{padding:0 0 65px}.auth-heading{margin-bottom:28px}.auth-heading h1{font-size:30px}.form{display:grid;gap:17px}.form input{width:100%;border:1px solid #dfe5ec;border-radius:8px;padding:12px;background:#fff;outline:none;font-size:12px;margin-top:7px}.form label{display:block;font-size:11px;font-weight:600;color:#48566a}.form .primary-button{width:100%;margin-top:4px}.optional{font-weight:400;color:#9aa5b4}.auth-switch{font-size:11px;color:#8190a2;text-align:center;margin-top:22px}.auth-switch a,.success-box a{color:#c9772e;text-decoration:none;font-weight:700}.auth-footer{font-size:9px;color:#aab3bf;margin-top:55px}.auth-visual{background:linear-gradient(140deg,#111d31,#263f5f);display:flex;align-items:flex-end;padding:10% 12%;color:#fff;position:relative;overflow:hidden}.auth-visual:before,.auth-visual:after{content:'';position:absolute;border:1px solid #ffffff16;border-radius:50%;width:520px;height:520px;right:-170px;top:-180px}.auth-visual:after{width:370px;height:370px;right:-95px;top:-105px}.visual-content{position:relative;z-index:1;max-width:480px}.visual-content h2{font-family:Manrope;font-size:clamp(35px,4vw,56px);line-height:1.1;letter-spacing:-.05em;margin:18px 0}.visual-content p{font-size:13px;color:#b9c6d6;line-height:1.7;max-width:350px}.visual-lines{display:flex;gap:6px;margin-top:40px}.visual-lines span{width:32px;height:3px;background:#e88936;border-radius:4px}.visual-lines span:nth-child(2){width:16px;opacity:.6}.visual-lines span:nth-child(3){width:8px;opacity:.3}.error-box,.success-box{border-radius:8px;padding:12px;font-size:11px;line-height:1.6}.error-box{background:#fff0ef;color:#b4433b}.success-box{background:#eef8f1;color:#397c53}.success-box p{margin:6px 0 10px}.status-page,.setup-screen,.screen-center{min-height:100vh;display:grid;place-items:center;background:#f5f7fa;padding:20px}.status-card,.setup-card{max-width:440px;background:#fff;border:1px solid var(--line);border-radius:15px;padding:35px;text-align:center}.status-icon{font-size:30px;margin-bottom:15px}.status-card h1,.setup-card h1{font-family:Manrope;font-size:26px;letter-spacing:-.04em}.status-card p,.setup-card p{font-size:12px;color:var(--muted);line-height:1.7}.status-card button{margin-top:12px}.setup-card .brand-mark{margin:0 auto 20px}.setup-card code{display:block;background:#f3f5f8;padding:13px;border-radius:8px;font-size:11px;line-height:1.8}.setup-small{font-size:10px!important}.screen-center{font-size:12px;color:#7c8a9c}
+@media(max-width:900px){.sidebar{width:210px}.main-area{margin-left:210px}.page-content{padding:30px 25px}.topbar{padding:0 25px}.course-grid,.staff-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.auth-panel{padding:40px}.auth-page{grid-template-columns:1fr 1fr}}
+@media(max-width:650px){.sidebar{position:fixed;inset:auto 0 0;width:100%;height:64px;padding:5px 10px;display:block}.sidebar .brand,.sidebar .side-label,.sidebar-bottom{display:none}.sidebar nav{height:100%;display:flex;justify-content:space-around;align-items:center}.sidebar nav a{padding:9px 12px;display:flex;flex-direction:column;gap:3px;font-size:9px}.sidebar nav a svg{width:18px;height:18px}.main-area{margin-left:0;padding-bottom:64px}.topbar{height:60px;padding:0 18px}.page-content{padding:25px 17px 40px}.page-heading h1{font-size:27px}.page-heading p{font-size:11px;max-width:270px}.welcome-banner{padding:23px}.welcome-banner h2{font-size:22px}.banner-symbol{margin-right:0}.course-grid,.staff-grid,.management-grid{grid-template-columns:1fr}.stats-grid{gap:8px}.stat-card{padding:13px}.stat-card strong{font-size:23px}.auth-page{display:block}.auth-panel{padding:35px 25px;max-width:100%}.auth-brand{padding-bottom:45px}.auth-visual{display:none}.page-heading .primary-button{font-size:10px;padding:9px}.heading-icon{width:40px;height:40px}.post-card{padding:17px}.post-footer{flex-wrap:wrap}.post-footer a{margin-left:0}.filter-row{gap:6px}}
+.table-card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}.table-scroll{overflow-x:auto}.data-table{width:100%;border-collapse:collapse;text-align:left;min-width:620px}.data-table th{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#94a0af;background:#f8fafc;padding:13px 16px}.data-table td{padding:14px 16px;border-top:1px solid #edf0f4;font-size:11px;color:#64748b;vertical-align:middle}.data-table td strong,.data-table td small{display:block}.data-table td strong{font-size:11px;color:#27364a;margin-bottom:4px}.data-table td small{font-size:10px;color:#98a3b1;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.status-pill{display:inline-block;border-radius:20px;padding:5px 9px;font-size:9px;text-transform:capitalize;background:#f0f2f5;color:#6c7889}.status-pill.pending,.status-pill.draft{background:#fff4df;color:#a86b19}.status-pill.approved,.status-pill.published{background:#eaf7ef;color:#368153}.status-pill.rejected,.status-pill.suspended,.status-pill.archived{background:#fff0ef;color:#b24f48}.inline-actions{display:flex;gap:6px}.approve-button,.reject-button{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:6px;padding:7px 9px;font-size:10px;font-weight:600}.approve-button{background:#eaf7ef;color:#368153}.reject-button{background:#fff0ef;color:#b24f48}.muted-cell{color:#b4bdc8}.page-message{margin-bottom:14px}.staff-add-row{display:flex;gap:10px}.staff-add-row select{flex:1;border:1px solid #dfe5ec;border-radius:8px;padding:10px;background:#fff;font-size:11px;color:#35445a}@media(max-width:650px){.staff-add-row{flex-direction:column}.data-table{min-width:580px}}
+
+
+
+===== FILE: src\vite-env.d.ts =====
+
+/// <reference types="vite/client" />
+
+
+
+===== FILE: supabase\schema.sql =====
+
+-- Automation Academy V1.0
+-- Run this in Supabase SQL Editor on a new project.
+
+create extension if not exists pgcrypto;
+
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  full_name text not null default 'New learner',
+  email text not null default '',
+  phone text,
+  avatar_url text,
+  role text not null default 'student' check (role in ('admin','tutor','student')),
+  status text not null default 'pending' check (status in ('pending','approved','rejected','suspended')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.courses (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  description text not null default '',
+  category text not null default 'General',
+  status text not null default 'draft' check (status in ('draft','published','archived')),
+  created_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.enrollments (
+  id uuid primary key default gen_random_uuid(),
+  student_id uuid not null references public.profiles(id) on delete cascade,
+  course_id uuid not null references public.courses(id) on delete cascade,
+  status text not null default 'active' check (status in ('active','completed','withdrawn')),
+  enrolled_at timestamptz not null default now(),
+  unique(student_id, course_id)
+);
+
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  body text not null,
+  category text not null default 'News' check (category in ('News','Courses','Videos','Notices')),
+  link_url text,
+  published boolean not null default true,
+  author_id uuid not null references public.profiles(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists profiles_status_role_idx on public.profiles(status, role);
+create index if not exists posts_published_created_idx on public.posts(published, created_at desc);
+create index if not exists courses_status_created_idx on public.courses(status, created_at desc);
+create index if not exists enrollments_student_idx on public.enrollments(student_id);
+
+-- Automatically create a pending student profile for every new auth account.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.profiles (id, full_name, email, phone, role, status)
+  values (
+    new.id,
+    coalesce(nullif(trim(new.raw_user_meta_data ->> 'full_name'), ''), 'New learner'),
+    coalesce(new.email, ''),
+    nullif(new.raw_user_meta_data ->> 'phone', ''),
+    'student',
+    'pending'
+  )
+  on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+after insert on auth.users
+for each row execute procedure public.handle_new_user();
+
+-- Security helper functions avoid recursive profile policies.
+create or replace function public.current_user_role()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select role from public.profiles where id = (select auth.uid()) $$;
+
+create or replace function public.current_user_approved()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select exists (select 1 from public.profiles where id = (select auth.uid()) and status = 'approved') $$;
+
+create or replace function public.is_academy_manager()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select public.current_user_role() in ('admin','tutor') and public.current_user_approved() $$;
+
+create or replace function public.is_academy_admin()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$ select public.current_user_role() = 'admin' and public.current_user_approved() $$;
+
+-- Admin-only actions. These functions are the only normal app route for changing role/status.
+create or replace function public.review_student(p_student_id uuid, p_decision text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_academy_admin() then raise exception 'Administrator access required'; end if;
+  if p_decision not in ('approved','rejected','suspended') then raise exception 'Invalid decision'; end if;
+  update public.profiles set status = p_decision, updated_at = now()
+  where id = p_student_id and role = 'student';
+  if not found then raise exception 'Student account not found'; end if;
+end;
+$$;
+
+create or replace function public.set_academy_role(p_user_id uuid, p_role text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_academy_admin() then raise exception 'Administrator access required'; end if;
+  if p_role not in ('admin','tutor','student') then raise exception 'Invalid role'; end if;
+  update public.profiles set role = p_role, updated_at = now() where id = p_user_id;
+  if not found then raise exception 'Account not found'; end if;
+end;
+$$;
+
+alter table public.profiles enable row level security;
+alter table public.courses enable row level security;
+alter table public.enrollments enable row level security;
+alter table public.posts enable row level security;
+
+-- Profiles: users see their own profile; approved academy managers can view the directory.
+drop policy if exists "profile_select_self_or_manager" on public.profiles;
+create policy "profile_select_self_or_manager" on public.profiles
+for select to authenticated
+using (id = (select auth.uid()) or public.is_academy_manager());
+
+drop policy if exists "profile_update_own_safe_fields" on public.profiles;
+create policy "profile_update_own_safe_fields" on public.profiles
+for update to authenticated
+using (id = (select auth.uid()) and status = 'approved')
+with check (id = (select auth.uid()) and status = 'approved');
+
+-- Restrict which profile columns an authenticated user can change.
+revoke update on public.profiles from authenticated;
+grant update (full_name, phone, avatar_url) on public.profiles to authenticated;
+grant select on public.profiles to authenticated;
+
+-- Courses: managers manage; approved users can see published courses.
+drop policy if exists "courses_read_published_or_manager" on public.courses;
+create policy "courses_read_published_or_manager" on public.courses
+for select to authenticated
+using ((status = 'published' and public.current_user_approved()) or public.is_academy_manager());
+drop policy if exists "courses_manager_insert" on public.courses;
+create policy "courses_manager_insert" on public.courses
+for insert to authenticated with check (public.is_academy_manager() and created_by = (select auth.uid()));
+drop policy if exists "courses_manager_update" on public.courses;
+create policy "courses_manager_update" on public.courses
+for update to authenticated using (public.is_academy_manager()) with check (public.is_academy_manager());
+drop policy if exists "courses_admin_delete" on public.courses;
+create policy "courses_admin_delete" on public.courses
+for delete to authenticated using (public.is_academy_admin());
+
+-- Main Hall: approved accounts only; only tutors/admins can publish and manage posts.
+drop policy if exists "posts_read_published_by_approved" on public.posts;
+create policy "posts_read_published_by_approved" on public.posts
+for select to authenticated using (published = true and public.current_user_approved());
+drop policy if exists "posts_manager_insert" on public.posts;
+create policy "posts_manager_insert" on public.posts
+for insert to authenticated with check (public.is_academy_manager() and author_id = (select auth.uid()));
+drop policy if exists "posts_manager_update" on public.posts;
+create policy "posts_manager_update" on public.posts
+for update to authenticated using (public.is_academy_manager()) with check (public.is_academy_manager());
+drop policy if exists "posts_manager_delete" on public.posts;
+create policy "posts_manager_delete" on public.posts
+for delete to authenticated using (public.is_academy_manager());
+
+-- Enrolments: students see their own; managers can view/manage.
+drop policy if exists "enrollments_read_own_or_manager" on public.enrollments;
+create policy "enrollments_read_own_or_manager" on public.enrollments
+for select to authenticated using ((student_id = (select auth.uid()) and public.current_user_approved()) or public.is_academy_manager());
+drop policy if exists "enrollments_manager_insert" on public.enrollments;
+create policy "enrollments_manager_insert" on public.enrollments
+for insert to authenticated with check (public.is_academy_manager());
+drop policy if exists "enrollments_manager_update" on public.enrollments;
+create policy "enrollments_manager_update" on public.enrollments
+for update to authenticated using (public.is_academy_manager()) with check (public.is_academy_manager());
+drop policy if exists "enrollments_admin_delete" on public.enrollments;
+create policy "enrollments_admin_delete" on public.enrollments
+for delete to authenticated using (public.is_academy_admin());
+
+grant select, insert, update, delete on public.courses to authenticated;
+grant select, insert, update, delete on public.posts to authenticated;
+grant select, insert, update, delete on public.enrollments to authenticated;
+grant execute on function public.review_student(uuid,text) to authenticated;
+grant execute on function public.set_academy_role(uuid,text) to authenticated;
+grant execute on function public.current_user_role() to authenticated;
+grant execute on function public.current_user_approved() to authenticated;
+grant execute on function public.is_academy_manager() to authenticated;
+grant execute on function public.is_academy_admin() to authenticated;
+
+-- BOOTSTRAP THE FIRST ADMIN:
+-- 1. Register your own account through the app.
+-- 2. In Supabase SQL Editor, run the following after replacing the email:
+-- update public.profiles set role = 'admin', status = 'approved' where email = 'your-email@example.com';
+-- Never expose a service-role key in the browser.
+
+
+
+===== FILE: tsconfig.app.json =====
+
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo", "target":"ES2022", "useDefineForClassFields":true,
+    "lib":["ES2022","DOM","DOM.Iterable"], "module":"ESNext", "skipLibCheck":true,
+    "moduleResolution":"bundler", "allowImportingTsExtensions":true, "verbatimModuleSyntax":true,
+    "moduleDetection":"force", "noEmit":true, "jsx":"react-jsx", "strict":true,
+    "noUnusedLocals":true, "noUnusedParameters":true, "noFallthroughCasesInSwitch":true
+  }, "include":["src"]
+}
+
+
+
+===== FILE: tsconfig.json =====
+
+{
+  "files": [],
+  "references": [{"path":"./tsconfig.app.json"}]
+}
+
+
+
+===== FILE: vite.config.ts =====
+
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+export default defineConfig({ plugins: [react()] });
+
