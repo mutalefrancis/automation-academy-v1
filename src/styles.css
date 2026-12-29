@@ -407,3 +407,11 @@
   .landing-about{padding:24px 22px}
   .landing-nav-actions .secondary-button{display:none}
 }
+
+/* Auth footer link hierarchy: Forgot password above, Request account below */
+.auth-links{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:24px;width:100%}
+.auth-links .link-button{font-size:11px;color:#c9772e;font-weight:700;background:none;border:0;padding:0;cursor:pointer;text-decoration:none;order:1}
+.auth-links .link-button:hover{text-decoration:underline}
+.auth-links .auth-switch{margin:0;font-size:11px;color:#8190a2;text-align:center;order:2}
+.auth-links .auth-switch a{color:#c9772e;text-decoration:none;font-weight:700}
+.auth-links .auth-switch a:hover{text-decoration:underline}

@@ -1,10 +1,10 @@
-﻿import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GraduationCap, ArrowRight } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 function AuthFrame({ children, title, subtitle }: { children: ReactNode; title: string; subtitle: string }) {
-  return <div className="auth-page"><div className="auth-panel"><div className="brand auth-brand"><div className="brand-mark"><GraduationCap size={23}/></div><div><strong>Automation</strong><span>ACADEMY</span></div></div><div className="auth-heading"><span className="eyebrow">VECTA TECHNOLOGIES</span><h1>{title}</h1><p>{subtitle}</p></div>{children}<div className="auth-footer">Â© {new Date().getFullYear()} Automation Academy. All rights reserved.</div></div><div className="auth-visual"><div className="visual-content"><span className="visual-kicker">LEARN Â· BUILD Â· AUTOMATE</span><h2>Build skills that<br/>move industry forward.</h2><p>A learning community for the next generation of automation professionals.</p><div className="visual-lines"><span/><span/><span/></div></div></div></div>;
+  return <div className="auth-page"><div className="auth-panel"><div className="brand auth-brand"><div className="brand-mark"><GraduationCap size={23}/></div><div><strong>Automation</strong><span>ACADEMY</span></div></div><div className="auth-heading"><span className="eyebrow">VECTA TECHNOLOGIES</span><h1>{title}</h1><p>{subtitle}</p></div>{children}<div className="auth-footer">© {new Date().getFullYear()} Automation Academy. All rights reserved.</div></div><div className="auth-visual"><div className="visual-content"><span className="visual-kicker">LEARN · BUILD · AUTOMATE</span><h2>Build skills that<br/>move industry forward.</h2><p>A learning community for the next generation of automation professionals.</p><div className="visual-lines"><span/><span/><span/></div></div></div></div>;
 }
 
 export function LoginPage() {
@@ -32,7 +32,9 @@ export function LoginPage() {
         {resetMsg && <div className="success-box">{resetMsg}</div>}
         <button className="primary-button" disabled={busy}>{busy?'Sending...':'Send reset link'} <ArrowRight size={17}/></button>
       </form>
-      <p className="auth-switch"><button type="button" className="link-button" onClick={()=>setMode('login')}>Back to sign in</button></p>
+      <div className="auth-links">
+        <button type="button" className="link-button" onClick={()=>setMode('login')}>Back to sign in</button>
+      </div>
     </AuthFrame>;
   }
 
@@ -44,11 +46,10 @@ export function LoginPage() {
       {resetMsg && <div className="success-box">{resetMsg}</div>}
       <button className="primary-button" disabled={busy}>{busy?'Signing in...':'Sign in'} <ArrowRight size={17}/></button>
     </form>
-    <p className="auth-switch">
+    <div className="auth-links">
       <button type="button" className="link-button" onClick={()=>{setMode('forgot');setError('');}}>Forgot password?</button>
-      {' Â· '}
-      New to the academy? <Link to="/register">Request an account</Link>
-    </p>
+      <p className="auth-switch">New to the academy? <Link to="/register">Request an account</Link></p>
+    </div>
   </AuthFrame>;
 }
 
@@ -96,9 +97,11 @@ export function RegisterPage() {
       {error&&<div className="error-box">{error}</div>}
       <button className="primary-button" disabled={busy}>{busy?'Submitting...':'Request an account'} <ArrowRight size={17}/></button>
     </form>}
-    <p className="auth-switch">Already registered? <Link to="/login">Sign in</Link></p>
+    <div className="auth-links">
+      <p className="auth-switch">Already registered? <Link to="/login">Sign in</Link></p>
+    </div>
   </AuthFrame>;
 }
 
-export function PendingPage(){return <div className="status-page"><div className="status-card"><div className="status-icon">â³</div><span className="eyebrow">ACCOUNT REVIEW</span><h1>You're almost there.</h1><p>Your registration is awaiting approval from Automation Academy. You'll be able to access the Main Hall once your account is approved.</p><button className="secondary-button" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></div></div>}
+export function PendingPage(){return <div className="status-page"><div className="status-card"><div className="status-icon">⏳</div><span className="eyebrow">ACCOUNT REVIEW</span><h1>You're almost there.</h1><p>Your registration is awaiting approval from Automation Academy. You'll be able to access the Main Hall once your account is approved.</p><button className="secondary-button" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></div></div>}
 export function AccessStatusPage(){return <div className="status-page"><div className="status-card"><span className="eyebrow">ACCOUNT STATUS</span><h1>Access unavailable.</h1><p>Your account is not currently approved for access. Please contact the academy administrator for assistance.</p><button className="secondary-button" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></div></div>}
