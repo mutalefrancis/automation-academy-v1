@@ -19,7 +19,7 @@ export function LoginPage() {
 
   const sendReset = async (e: FormEvent) => {
     e.preventDefault(); setError(''); setBusy(true); setResetMsg('');
-    const { error } = await supabase!.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/login` });
+    const { error } = await supabase!.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
     setBusy(false);
     if (error) setError(error.message); else { setResetMsg('If that email is registered, a reset link is on its way.'); setMode('login'); }
   };
@@ -53,9 +53,51 @@ export function LoginPage() {
 }
 
 export function RegisterPage() {
-  const [name,setName]=useState(''); const [email,setEmail]=useState(''); const [phone,setPhone]=useState(''); const [password,setPassword]=useState(''); const [error,setError]=useState(''); const [done,setDone]=useState(false); const [busy,setBusy]=useState(false);
-  const submit=async(e:FormEvent)=>{e.preventDefault();setError('');setBusy(true);const {error}=await supabase!.auth.signUp({email,password,options:{data:{full_name:name,phone}}});setBusy(false);if(error)setError(error.message);else setDone(true);};
-  return <AuthFrame title="Join the academy." subtitle="Create your learner account. Access is granted after an administrator reviews your request.">{done?<div className="success-box"><strong>Registration received.</strong><p>Your account request has been submitted. An administrator must approve it before you can access the Main Hall.</p><Link to="/login">Return to sign in</Link></div>:<form className="form" onSubmit={submit}><label>Full name<input value={name} onChange={e=>setName(e.target.value)} required placeholder="Your full name"/></label><label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="you@example.com"/></label><label>Phone number <span className="optional">(optional)</span><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+260..."/></label><label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required placeholder="At least 8 characters"/></label>{error&&<div className="error-box">{error}</div>}<button className="primary-button" disabled={busy}>{busy?'Submitting...':'Request an account'} <ArrowRight size={17}/></button></form>}<p className="auth-switch">Already registered? <Link to="/login">Sign in</Link></p></AuthFrame>;
+  const [name,setName]=useState('');
+  const [email,setEmail]=useState('');
+  const [phone,setPhone]=useState('');
+  const [password,setPassword]=useState('');
+  const [applyAsTutor,setApplyAsTutor]=useState(false);
+  const [tutorBio,setTutorBio]=useState('');
+  const [error,setError]=useState('');
+  const [done,setDone]=useState(false);
+  const [busy,setBusy]=useState(false);
+
+  const submit=async(e:FormEvent)=>{
+    e.preventDefault();setError('');setBusy(true);
+    const {error}=await supabase!.auth.signUp({
+      email,
+      password,
+      options:{
+        data:{
+          full_name:name,
+          phone,
+          requested_role: applyAsTutor ? 'tutor' : 'student',
+          tutor_bio: applyAsTutor ? tutorBio.trim() : ''
+        }
+      }
+    });
+    setBusy(false);
+    if(error)setError(error.message);else setDone(true);
+  };
+
+  return <AuthFrame title="Join the academy." subtitle="Create your account. Access is granted after an administrator reviews your request.">
+    {done?<div className="success-box"><strong>Registration received.</strong><p>Your account request has been submitted. An administrator must approve it before you can access the Main Hall.</p><Link to="/login">Return to sign in</Link></div>
+    :<form className="form" onSubmit={submit}>
+      <label>Full name<input value={name} onChange={e=>setName(e.target.value)} required placeholder="Your full name"/></label>
+      <label>Email address<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required placeholder="you@example.com"/></label>
+      <label>Phone number <span className="optional">(optional)</span><input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+260..."/></label>
+      <label style={{display:'flex',alignItems:'center',gap:'8px',fontWeight:600}}>
+        <input type="checkbox" checked={applyAsTutor} onChange={e=>setApplyAsTutor(e.target.checked)} style={{width:'auto',margin:0}} />
+        I am applying as a tutor
+      </label>
+      {applyAsTutor && <label>Tutor bio / qualifications <span className="optional">(optional)</span><textarea value={tutorBio} onChange={e=>setTutorBio(e.target.value)} rows={3} placeholder="Describe your teaching experience and qualifications"/></label>}
+      <label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} minLength={8} required placeholder="At least 8 characters"/></label>
+      {error&&<div className="error-box">{error}</div>}
+      <button className="primary-button" disabled={busy}>{busy?'Submitting...':'Request an account'} <ArrowRight size={17}/></button>
+    </form>}
+    <p className="auth-switch">Already registered? <Link to="/login">Sign in</Link></p>
+  </AuthFrame>;
 }
 
 export function PendingPage(){return <div className="status-page"><div className="status-card"><div className="status-icon">⏳</div><span className="eyebrow">ACCOUNT REVIEW</span><h1>You're almost there.</h1><p>Your registration is awaiting approval from Automation Academy. You'll be able to access the Main Hall once your account is approved.</p><button className="secondary-button" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></div></div>}

@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /hall
+Disallow: /dashboard
+Disallow: /learners
+Disallow: /enrolments
+Disallow: /bundle-requests
+Disallow: /manage-bundles
+Disallow: /manage-courses
+Disallow: /profile
+Sitemap: https://automation-academy-v1.mutale-frs.workers.dev/sitemap.xml

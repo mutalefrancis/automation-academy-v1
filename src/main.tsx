@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/AuthContext';
 import { isSupabaseConfigured } from './lib/supabase';
 import { Layout } from './components/Layout';
@@ -10,17 +10,46 @@ import { HallPage, CoursesPage, DashboardPage, StaffPage, LearnersPage, ManageCo
 import { ProfilePage } from './pages/ProfilePage';
 import { EnrolmentsPage } from './pages/EnrolmentsPage';
 import { ManageBundlesPage } from './pages/ManageBundlesPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { LandingPage } from './pages/LandingPage';
 import './styles.css';
 
+const titleMap: Record<string, string> = {
+  '/': 'Automation Academy — Vecta Technologies',
+  '/login': 'Sign in · Automation Academy',
+  '/register': 'Request account · Automation Academy',
+  '/hall': 'Main Hall · Automation Academy',
+  '/courses': 'Courses & Bundles · Automation Academy',
+  '/profile': 'Profile · Automation Academy',
+  '/staff': 'Academy Staff · Automation Academy',
+  '/dashboard': 'Tutor Dashboard · Automation Academy',
+  '/learners': 'Learners · Automation Academy',
+  '/manage-courses': 'Manage Courses · Automation Academy',
+  '/bundle-requests': 'Bundle Requests · Automation Academy',
+  '/enrolments': 'Enrolments · Automation Academy',
+  '/manage-bundles': 'Manage Bundles · Automation Academy',
+  '/reset-password': 'Reset Password · Automation Academy',
+};
+
+function usePageTitle(){
+  const location = useLocation();
+  useEffect(() => {
+    document.title = titleMap[location.pathname] || 'Automation Academy';
+  }, [location.pathname]);
+}
+
 function AppRoutes(){
+  usePageTitle();
   const {profile}=useAuth();
   const adminOnly = profile?.role === 'admin';
   const managerOnly = adminOnly || profile?.role === 'tutor';
   return <Routes>
+    <Route path="/" element={<LandingPage/>}/>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/register" element={<RegisterPage/>}/>
     <Route path="/pending" element={<PendingPage/>}/>
     <Route path="/access-status" element={<AccessStatusPage/>}/>
+    <Route path="/reset-password" element={<ResetPasswordPage/>}/>
     <Route element={<ProtectedRoute/>}>
       <Route element={<Layout/>}>
         <Route path="/hall" element={<HallPage/>}/>

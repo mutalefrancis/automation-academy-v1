@@ -16,5 +16,7 @@ export type Profile = {
   status: AccountStatus;
   phone: string | null;
   avatar_url: string | null;
+  requested_role?: 'student' | 'tutor';
+  tutor_bio?: string | null;
   created_at: string;
 };

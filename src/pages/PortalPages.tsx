@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BookOpen, Megaphone, Plus, Users, CalendarDays, ArrowUpRight, Check, X, UserPlus, Package, Bell, Pencil, Trash2, Star } from 'lucide-react';
+import { BookOpen, Megaphone, Plus, Users, CalendarDays, ArrowUpRight, Check, X, UserPlus, Package, Bell, Pencil, Trash2, Star, Search, UserX } from 'lucide-react';
 import { supabase, type Profile } from '../lib/supabase';
 import { useAuth } from '../lib/AuthContext';
 
@@ -8,7 +8,7 @@ type Course={id:string;title:string;description:string;category:string;status:st
 type CourseWithTutor=Course & {tutor_name?:string};
 type Bundle={id:string;name:string;description:string;price:number;currency:string;sort_order:number;bundle_courses:{course_id:string;courses:{title:string;status:string}|null}[]};
 type BundleRequest={id:string;student_id:string;bundle_id:string;status:string;created_at:string;student:{full_name:string;email:string}|null;bundle:{name:string}|null};
-type StaffRow={id:string;full_name:string;role:string;avatar_url?:string|null};
+type StaffRow={id:string;full_name:string;role:string;avatar_url?:string|null;tutor_bio?:string|null;average_rating?:number|null;rating_count?:number};
 
 const dateLabel=(value:string)=>new Date(value).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 const priceLabel=(price:number,currency:string)=>`${currency} ${price.toFixed(0)}`;
@@ -70,6 +70,7 @@ export function CoursesPage(){
   const [busyCourse,setBusyCourse]=useState('');
   const [busyBundle,setBusyBundle]=useState('');
   const [message,setMessage]=useState('');
+  const [search,setSearch]=useState('');
 
   const load=async()=>{
     const [cRes,bRes,eRes,brRes]=await Promise.all([
@@ -106,6 +107,9 @@ export function CoursesPage(){
     if(error)setMessage(error.message);else{setMessage('Bundle request sent. An administrator will review it.');void load();}
   };
 
+  const q=search.trim().toLowerCase();
+  const filteredCourses=q?courses.filter(c=>c.title.toLowerCase().includes(q)||c.description.toLowerCase().includes(q)||c.category.toLowerCase().includes(q)||(c.tutor_name||'').toLowerCase().includes(q)):courses;
+
   return <>
     <div className="page-heading"><div><span className="eyebrow">LEARNING DIRECTORY</span><h1>Courses &amp; Bundles</h1><p>Explore programmes and tutoring bundles offered by Automation Academy.</p></div><div className="heading-icon"><BookOpen size={23}/></div></div>
     {!isStudent&&<div className="success-box page-message">Preview mode: only students can choose bundles or enrol in courses.</div>}
@@ -130,7 +134,11 @@ export function CoursesPage(){
     })}</div>}
 
     <div className="section-heading"><div><h2>Courses</h2><p>{isStudent?'Enrol directly in individual published courses':'Published courses available to learners'}</p></div></div>
-    {loading?<div className="empty-state">Loading courses...</div>:courses.length===0?<div className="empty-state"><BookOpen size={28}/><strong>No published courses yet</strong><span>When the academy publishes courses, they will appear here.</span></div>:<div className="course-grid">{courses.map(c=>{
+    <div className="search-row">
+      <Search size={16}/>
+      <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search courses by title, category or tutor name..." />
+    </div>
+    {loading?<div className="empty-state">Loading courses...</div>:courses.length===0?<div className="empty-state"><BookOpen size={28}/><strong>No published courses yet</strong><span>When the academy publishes courses, they will appear here.</span></div>:filteredCourses.length===0?<div className="empty-state"><Search size={28}/><strong>No courses match your search</strong><span>Try a different title or tutor name.</span></div>:<div className="course-grid">{filteredCourses.map(c=>{
       const isEnrolled=enrolledIds.has(c.id);
       return <article className="course-card" key={c.id}>
         <div className="course-art"><BookOpen size={30}/><span>{c.category}</span></div>
@@ -213,7 +221,8 @@ export function LearnersPage(){
   const load=async()=>{const {data,error}=await supabase!.from('profiles').select('*').eq('role','student').order('created_at',{ascending:false});if(error)setMessage(error.message);setLearners((data??[]) as Profile[]);setLoading(false);};
   useEffect(()=>{void load();},[]);
   const review=async(id:string,decision:'approved'|'rejected')=>{setBusyId(id);setMessage('');const {error}=await supabase!.rpc('review_student',{p_student_id:id,p_decision:decision});setBusyId('');if(error)setMessage(error.message);else{setMessage(`Learner ${decision}.`);void load();}};
-  return <><div className="page-heading"><div><span className="eyebrow">LEARNER DIRECTORY</span><h1>{isAdmin?'Manage learners':'Learners'}</h1><p>{isAdmin?'All learners registered in the academy. Approve or reject pending requests.':'All learners registered in the academy.'}</p></div><div className="heading-icon"><Users size={23}/></div></div>{message&&<div className="success-box page-message">{message}</div>}{loading?<div className="empty-state">Loading learners...</div>:learners.length===0?<div className="empty-state"><Users size={28}/><strong>No learner accounts yet</strong><span>New registrations will appear here.</span></div>:<div className="table-card"><div className="table-scroll"><table className="data-table"><thead><tr><th>Learner</th><th>Registered</th><th>Status</th>{isAdmin&&<th>Action</th>}</tr></thead><tbody>{learners.map(person=><tr key={person.id}><td><strong>{person.full_name}</strong><small>{person.email}</small></td><td>{dateLabel(person.created_at)}</td><td><span className={`status-pill ${person.status}`}>{person.status}</span></td>{isAdmin&&<td>{person.status==='pending'?<div className="inline-actions"><button className="approve-button" disabled={busyId===person.id} onClick={()=>void review(person.id,'approved')}><Check size={14}/> Approve</button><button className="reject-button" disabled={busyId===person.id} onClick={()=>void review(person.id,'rejected')}><X size={14}/> Reject</button></div>:<span className="muted-cell">-</span>}</td>}</tr>)}</tbody></table></div></div>}</>;
+  const approveTutor=async(id:string)=>{setBusyId(id);setMessage('');const {error}=await supabase!.rpc('approve_tutor_applicant',{p_user_id:id});setBusyId('');if(error)setMessage(error.message);else{setMessage('Tutor applicant approved.');void load();}};
+  return <><div className="page-heading"><div><span className="eyebrow">LEARNER DIRECTORY</span><h1>{isAdmin?'Manage learners':'Learners'}</h1><p>{isAdmin?'All learners registered in the academy. Approve or reject pending requests.':'All learners registered in the academy.'}</p></div><div className="heading-icon"><Users size={23}/></div></div>{message&&<div className="success-box page-message">{message}</div>}{loading?<div className="empty-state">Loading learners...</div>:learners.length===0?<div className="empty-state"><Users size={28}/><strong>No learner accounts yet</strong><span>New registrations will appear here.</span></div>:<div className="table-card"><div className="table-scroll"><table className="data-table"><thead><tr><th>Learner</th><th>Registered</th><th>Status</th>{isAdmin&&<th>Action</th>}</tr></thead><tbody>{learners.map(person=><tr key={person.id}><td><strong>{person.full_name}</strong><small>{person.email}</small>{person.requested_role==='tutor'&&<><br/><span className="category-pill">Tutor applicant</span>{person.tutor_bio&&<small>{person.tutor_bio}</small>}</>}</td><td>{dateLabel(person.created_at)}</td><td><span className={`status-pill ${person.status}`}>{person.status}</span></td>{isAdmin&&<td>{person.status==='pending'?<div className="inline-actions"><button className="approve-button" disabled={busyId===person.id} onClick={()=>void review(person.id,'approved')}><Check size={14}/> Approve</button>{person.requested_role==='tutor'&&<button className="approve-button" disabled={busyId===person.id} onClick={()=>void approveTutor(person.id)}><UserPlus size={14}/> Approve as tutor</button>}<button className="reject-button" disabled={busyId===person.id} onClick={()=>void review(person.id,'rejected')}><X size={14}/> Reject</button></div>:<span className="muted-cell">-</span>}</td>}</tr>)}</tbody></table></div></div>}</>;
 }
 
 export function ManageCoursesPage(){
@@ -312,36 +321,88 @@ export function BundleRequestsPage(){
 export function StaffPage(){
   const {profile}=useAuth();
   const isAdmin=profile?.role==='admin';
-  const [staff,setStaff]=useState<{id:string;full_name:string;role:string}[]>([]);
+  const [staff,setStaff]=useState<StaffRow[]>([]);
   const [candidates,setCandidates]=useState<Profile[]>([]);
   const [selected,setSelected]=useState('');
   const [loading,setLoading]=useState(true);
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
+  const [search,setSearch]=useState('');
+  const [ratingInputs,setRatingInputs]=useState<Record<string,{rating:number;comment:string}>>({});
+  const [busyRate,setBusyRate]=useState('');
 
   const load=async()=>{
+    let list:StaffRow[]=[];
     if(isAdmin){
       const [a,b]=await Promise.all([
-        supabase!.from('profiles').select('id,full_name,role').in('role',['admin','tutor']).eq('status','approved').order('full_name'),
+        supabase!.from('profiles').select('id,full_name,role,avatar_url,tutor_bio').in('role',['admin','tutor']).eq('status','approved').order('full_name'),
         supabase!.from('profiles').select('id,full_name,email').eq('role','student').eq('status','approved').order('full_name')
       ]);
-      setStaff((a.data??[]) as {id:string;full_name:string;role:string}[]);
+      list=(a.data??[]) as StaffRow[];
       setCandidates((b.data??[]) as Profile[]);
     } else {
-      const {data}=await supabase!.from('staff_directory').select('id,full_name,role').order('full_name');
-      setStaff((data??[]) as {id:string;full_name:string;role:string}[]);
-      setCandidates([]);
+      const {data}=await supabase!.from('staff_directory').select('id,full_name,role,avatar_url,tutor_bio').order('full_name');
+      list=(data??[]) as StaffRow[];
+    }
+    const {data:summ}=await supabase!.from('tutor_rating_summary').select('tutor_id,average_rating,rating_count');
+    const sumMap:Record<string,{average_rating:number|null;rating_count:number}>={};
+    ((summ??[]) as {tutor_id:string;average_rating:number|null;rating_count:number}[]).forEach(s=>{sumMap[s.tutor_id]={average_rating:s.average_rating===null?null:Number(s.average_rating),rating_count:s.rating_count};});
+    setStaff(list.map(s=>({...s,average_rating:sumMap[s.id]?.average_rating??null,rating_count:sumMap[s.id]?.rating_count??0})));
+    if(profile?.role==='student'){
+      const {data:mine}=await supabase!.from('tutor_ratings').select('tutor_id,rating,comment').eq('student_id',profile.id);
+      const ri:Record<string,{rating:number;comment:string}>={};
+      ((mine??[]) as {tutor_id:string;rating:number;comment:string|null}[]).forEach(r=>{ri[r.tutor_id]={rating:r.rating,comment:r.comment??''};});
+      setRatingInputs(ri);
     }
     setLoading(false);
   };
-  useEffect(()=>{void load();},[isAdmin]);
+  useEffect(()=>{void load();},[isAdmin, profile?.id, profile?.role]);
 
   const promote=async()=>{if(!selected)return;setBusy(true);setMessage('');const {error}=await supabase!.rpc('set_academy_role',{p_user_id:selected,p_role:'tutor'});setBusy(false);if(error)setMessage(error.message);else{setMessage('Tutor added to staff.');setSelected('');void load();}};
+
+  const saveRating=async(tutorId:string)=>{
+    const input=ratingInputs[tutorId]||{rating:0,comment:''};
+    if(!profile || input.rating<1){setMessage('Please select 1-5 stars first.');return;}
+    setBusyRate(tutorId);setMessage('');
+    const {error}=await supabase!.from('tutor_ratings').upsert({student_id:profile.id,tutor_id:tutorId,rating:input.rating,comment:input.comment.trim()||null,updated_at:new Date().toISOString()},{onConflict:'student_id,tutor_id'});
+    setBusyRate('');
+    if(error)setMessage(error.message);else{setMessage('Rating saved.');void load();}
+  };
+
+  const tutorAction=async(id:string,action:'demote'|'suspend'|'remove')=>{
+    const labels={demote:'Demote this tutor to learner?',suspend:'Suspend this account?',remove:'Remove tutor access permanently? The account will be demoted and suspended.'};
+    if(!window.confirm(labels[action]))return;
+    setBusy(true);setMessage('');
+    const fn=action==='demote'?'demote_tutor':action==='suspend'?'suspend_account':'remove_tutor_access';
+    const {error}=await supabase!.rpc(fn,{p_user_id:id});
+    setBusy(false);
+    if(error)setMessage(error.message);else{setMessage('Tutor updated.');void load();}
+  };
+
+  const q=search.trim().toLowerCase();
+  const filteredStaff=q?staff.filter(s=>s.full_name.toLowerCase().includes(q)||s.role.toLowerCase().includes(q)||(s.tutor_bio||'').toLowerCase().includes(q)):staff;
 
   return <>
     <div className="page-heading"><div><span className="eyebrow">THE PEOPLE BEHIND THE ACADEMY</span><h1>Academy staff</h1><p>{isAdmin?'View academy staff and appoint approved learners as tutors.':'Meet the people guiding your learning.'}</p></div><div className="heading-icon"><Users size={23}/></div></div>
     {message&&<div className="success-box page-message">{message}</div>}
     {isAdmin&&<div className="panel-form"><div className="section-heading"><div><h2>Add a tutor</h2><p>Select an existing approved learner to give them tutor access.</p></div></div><div className="staff-add-row"><select value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Select an approved learner</option>{candidates.map(person=><option value={person.id} key={person.id}>{person.full_name} - {person.email}</option>)}</select><button className="primary-button" disabled={!selected||busy} onClick={()=>void promote()}><UserPlus size={16}/>{busy?'Adding...':'Add as tutor'}</button></div></div>}
-    {loading?<div className="empty-state">Loading staff...</div>:<div className="staff-grid">{staff.map(person=><div className="staff-card" key={person.id}><div className="staff-avatar">{person.full_name.charAt(0)}</div><h3>{person.full_name}</h3><span>{person.role==='admin'?'Administrator':'Tutor'}</span></div>)}</div>}
+    <div className="search-row"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search staff by name or role..." /></div>
+    {loading?<div className="empty-state">Loading staff...</div>:filteredStaff.length===0?<div className="empty-state"><Search size={28}/><strong>No staff match your search</strong><span>Try another name or role.</span></div>:<div className="staff-grid">{filteredStaff.map(person=><div className="staff-card" key={person.id}>
+      <div className="staff-avatar">{person.full_name.charAt(0)}</div>
+      <h3>{person.full_name}</h3>
+      <span>{person.role==='admin'?'Administrator':'Tutor'}</span>
+      {person.tutor_bio&&<p className="staff-bio">{person.tutor_bio}</p>}
+      {person.role==='tutor'&&<div className="rating-summary"><Star size={14}/> {person.average_rating?`${person.average_rating} (${person.rating_count})`:'No ratings yet'}</div>}
+      {profile?.role==='student'&&person.role==='tutor'&&<div className="rating-form">
+        <div className="star-row">{[1,2,3,4,5].map(n=><button key={n} type="button" className={`star-btn ${(ratingInputs[person.id]?.rating||0)>=n?'active':''}`} onClick={()=>setRatingInputs(prev=>({...prev,[person.id]:{rating:n,comment:prev[person.id]?.comment||''}}))}><Star size={16}/></button>)}</div>
+        <input value={ratingInputs[person.id]?.comment||''} onChange={e=>setRatingInputs(prev=>({...prev,[person.id]:{rating:prev[person.id]?.rating||0,comment:e.target.value}}))} placeholder="Optional comment"/>
+        <button className="primary-button compact" disabled={busyRate===person.id} onClick={()=>void saveRating(person.id)}>{busyRate===person.id?'Saving...':'Rate tutor'}</button>
+      </div>}
+      {isAdmin&&person.role==='tutor'&&<div className="inline-actions" style={{justifyContent:'center',marginTop:'10px'}}>
+        <button className="edit-button" disabled={busy} onClick={()=>void tutorAction(person.id,'demote')}>Demote</button>
+        <button className="reject-button" disabled={busy} onClick={()=>void tutorAction(person.id,'suspend')}>Suspend</button>
+        <button className="reject-button" disabled={busy} onClick={()=>void tutorAction(person.id,'remove')}><UserX size={12}/> Remove</button>
+      </div>}
+    </div>)}</div>}
   </>;
 }
